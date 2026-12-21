@@ -41,7 +41,11 @@ export class CamRig {
         this.pitch = clamp(this.pitch + inp.cam.y * 0.004 * sensitivity, -0.12, 1.15);
         this.manualT = 0; this.recenterT = 0;
       } else this.manualT += dt;
-      if (this.recenterT > 0) {
+      if (this.boat) {
+        // auf dem Floss: weiter weg und von oben, damit man über das Segel hinweg sieht, wohin man fährt
+        wantDist = 11.5; fx = hx + Math.sin(hero.yaw) * 2.5; fz = hz + Math.cos(hero.yaw) * 2.5;
+        if (this.manualT > 1.2) this.pitch = damp(this.pitch, 0.6, 1.6, dt);
+      } else if (this.recenterT > 0) {
         this.recenterT -= dt;
         this.yaw = dampAng(this.yaw, this.recenterYaw, 13, dt);
         this.pitch = damp(this.pitch, 0.34, 8, dt);

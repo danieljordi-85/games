@@ -12,18 +12,20 @@ import { audio } from './audio.js';
 
 const src = {}, mats = {}, own = {};
 let clips = [];
+const ownClips = {};
 const flapU = { value: 0 };
 
 export async function loadCritters() {
   const tl = new THREE.TextureLoader(manager);
-  const names = ['knorz', 'pilz', 'pfiff'];
+  const names = ['knorz', 'pilz', 'pfiff', 'krebs'];
   const res = await Promise.all(names.map((n) => loadModel('assets/mon/' + n)));
   names.forEach((n, i) => {
     src[n] = res[i].scene;
     const t = tl.load('assets/mon/' + n + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     mats[n] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.22 });
   });
-  clips = res[0].animations;   // der Knorz bringt alle Bewegungen mit, der Pilzling hat dieselben Knochen
+  clips = res[0].animations;
+  names.forEach((n, i) => { if (i && res[i].animations.length) ownClips[n] = res[i].animations; });   // der Seekrebs bringt eigene Bewegungen mit   // der Knorz bringt alle Bewegungen mit, der Pilzling hat dieselben Knochen
   // Pfiff schlägt mit den Flügeln: die Flügelspitzen (weit aussen) schwingen auf und ab
   mats.pfiff.onBeforeCompile = (sh) => {
     sh.uniforms.uFlap = flapU;
@@ -42,7 +44,7 @@ export function makeMon(name, size, mat) {
   // nur die Spuren behalten, deren Knochen dieses Wesen wirklich hat (der Knorz hat mehr Knochen als die anderen)
   if (!own[name]) {
     const has = new Set(); rig.traverse((o) => has.add(o.name));
-    own[name] = clips.map((c) => new THREE.AnimationClip(c.name.split('|').pop(), c.duration, c.tracks.filter((t) => has.has(t.name.split('.')[0]))));
+    own[name] = (ownClips[name] || clips).map((c) => new THREE.AnimationClip(c.name.split('|').pop(), c.duration, c.tracks.filter((t) => has.has(t.name.split('.')[0]))));
   }
   const play = (n, o = {}) => {
     let a = acts[n];
@@ -59,7 +61,8 @@ export const setFlap = (v) => { flapU.value = v; };
 
 const KINDS = {
   knorz: { model: 'knorz', size: 0.0042, r: 0.5, h: 1.25, hp: 3, speed: 2.1, see: 7.5 },
-  pilz: { model: 'pilz', size: 0.0042, r: 0.42, h: 0.95, hp: 2, speed: 2.6, see: 6.5 }
+  pilz: { model: 'pilz', size: 0.0042, r: 0.42, h: 0.95, hp: 2, speed: 2.6, see: 6.5 },
+  krebs: { model: 'krebs', size: 0.0036, r: 0.5, h: 0.8, hp: 2, speed: 2.9, see: 7 }   // Zwicker: kleiner Seekrebs am Spiegelsee
 };
 
 const blobGeo = new THREE.CircleGeometry(1, 24);

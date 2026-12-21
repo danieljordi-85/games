@@ -90,6 +90,7 @@ body.moved #joy-hint, body.nontouch #joy-hint { opacity: 0; }
 #btn-bell { right: calc(var(--b) * 2.4); bottom: calc(var(--b) * 1.75); width: calc(var(--b) * .86); height: calc(var(--b) * .86); background: #fff3cf; border-color: var(--brass-d); font-size: calc(var(--b) * .4); }
 #btn-bell[hidden], .pick[hidden] { display: none; }
 body.locked #btn-target { background: var(--brass); }
+body.boat #btn-target, body.boat #btn-roll, body.boat #btn-shield, body.boat #btn-bell { opacity: .3; }
 body.bellmode #pad, body.bellmode #joy-hint { opacity: .25; pointer-events: none; }
 body.bellmode #pad button { pointer-events: none; }
 
@@ -182,7 +183,7 @@ body.loading .picks { opacity: .45; pointer-events: none; }
 
 <div class="overlay" id="start">
   <div class="panel">
-    <p class="sub">Stufe 1 · Der verstummte Wald</p>
+    <p class="sub">Stufe 1 und 2 · Flüsterwald und Spiegelsee</p>
     <h1>Das Lied der fünf Glocken</h1>
     <p>Die Stille hat den Flüsterwald eingeschläfert. Lern beim Glöckner das Kämpfen und Läuten, dann zieh los und weck die Waldglocke.</p>
     <p id="turn">📱 Dreh das Gerät quer, dann hast du mehr Platz.</p>
@@ -204,10 +205,10 @@ body.loading .picks { opacity: .45; pointer-events: none; }
 <div class="overlay hide" id="end">
   <div class="panel">
     <p class="sub">Geschafft</p>
-    <h1>Der Flüsterwald ist erwacht!</h1>
-    <p>Du hast Brummbart beruhigt und die erste der vier stummen Glocken geweckt. Die Vögel singen wieder.</p>
-    <p><b>Das war Stufe 1.</b> Als Nächstes geht es zum Spiegelsee. Sag Claude, was dir gefallen hat und was noch besser werden soll.</p>
-    <div class="picks"><button class="pick" id="end-close" type="button">Weiter herumlaufen<small>Es gibt 12 Bergkristalle</small></button></div>
+    <h1 id="end-h">Der Flüsterwald ist erwacht!</h1>
+    <p id="end-a">Du hast Brummbart beruhigt und die erste der vier stummen Glocken geweckt. Die Vögel singen wieder.</p>
+    <p id="end-b"><b>Das war Stufe 1.</b> Weiter geht es zum Spiegelsee.</p>
+    <div class="picks"><button class="pick" id="end-close" type="button"><span id="end-btn">Weiter</span><small id="end-n">Es gibt 17 Bergkristalle</small></button></div>
   </div>
 </div>
 

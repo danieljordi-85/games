@@ -21,6 +21,8 @@ export class UI {
     $('obj-tasks').innerHTML = (tasks || []).map((t) => `<li class="${t.done ? 'done' : ''}">${t.done ? '✓' : '○'} ${t.label}</li>`).join('');
   }
   action(label) { if ($('action-label').textContent !== label) $('action-label').textContent = label; }
+  // auf dem Floss: der Daumen lenkt, die Kampf-Knöpfe ruhen
+  boat(on) { const t = on ? 'Lenken' : 'Laufen'; if ($('joy-hint').textContent !== t) { $('joy-hint').textContent = t; document.body.classList.toggle('boat', on); } }
   lock(on) { document.body.classList.toggle('locked', on); }
   bellButton(show) { $('btn-bell').hidden = !show; }
   bellPanel(show) { document.body.classList.toggle('bellmode', show); }

@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/addons/utils/BufferGeometryUtils.js';
 import { rng, clamp, TAU } from './util.js';
-import { PLAN, inPlay } from './plan.js';
+import { PLAN, PLAN2, inPlay } from './plan.js';
 import { tex, NOISE, U, SUN_DIR, heightAt, HEIGHT_GLSL, texBox, loadModel } from './look.js';
 
 export const STEP = 0.45;   // so hoch darf eine Stufe sein
@@ -22,7 +22,7 @@ export function prop(name, cast = true, mats = M) {
   return g;
 }
 export async function loadNature() {
-  const files = await Promise.all([loadModel('assets/nat/natur'), loadModel('assets/nat/dinge'), loadModel('assets/nat/wald'), loadModel('assets/nat/truhe')]);   // dinge.glb: Fantasy Props MegaKit (Quaternius, CC0)
+  const files = await Promise.all([loadModel('assets/nat/natur'), loadModel('assets/nat/dinge'), loadModel('assets/nat/wald'), loadModel('assets/nat/truhe'), loadModel('assets/nat/see')]);   // dinge.glb: Fantasy Props MegaKit (Quaternius, CC0)
   for (const gl of files) for (const o of gl.scene.children) { const set = NAT[o.name] = {}; for (const m of (o.isMesh ? [o] : o.children)) {
       const g = m.geometry; set[m.material.name] = g;
       if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 4).fill(255), 4, true));
@@ -369,6 +369,9 @@ export class World {
     // Mooshalle: drei gepflasterte Höfe und die Durchgänge dazwischen
     for (const k of ['roomA', 'roomB', 'roomC']) disc(PLAN[k].x, PLAN[k].z, PLAN[k].r - 0.9, '#0f0');
     line([[PLAN.gate1.x, PLAN.gate1.z], [PLAN.roomA.x, PLAN.roomA.z], [PLAN.roomB.x, PLAN.roomB.z], [PLAN.roomC.x, PLAN.roomC.z]], 3.6, '#0f0');
+    // Stufe 2: Weg vom Seetor zum Uferhof am Spiegelsee
+    line([[PLAN.roomA.x + 5, PLAN.roomA.z - 1], ...PLAN2.path, [PLAN2.court.x, PLAN2.court.z]], 3.0, '#f00');
+    disc(PLAN2.court.x, PLAN2.court.z, PLAN2.court.r - 0.9, '#0f0');
     x.filter = 'none';
     const splat = new THREE.CanvasTexture(cv); splat.flipY = false; splat.colorSpace = THREE.NoColorSpace; this.splat = splat;
 
@@ -397,6 +400,10 @@ export class World {
          vec3 col = mix(gr, mix(vec3(dot(texture2D(tPath, wp * 0.21).rgb, vec3(0.4))), texture2D(tPath, wp * 0.21).rgb, 0.5) * vec3(1.25, 1.12, 0.92), smoothstep(0.30, 0.62, sp.r + e));
          col = mix(col, texture2D(tCob, wp * 0.34).rgb * 1.08 * mix(vec3(1.0), vec3(0.60, 0.74, 0.54) * (0.75 + fine * 0.5), fo), smoothstep(0.35, 0.6, sp.g + e * 0.6));
          col = mix(col, vec3(0.80, 0.66, 0.42) * (0.82 + fine * 0.36), smoothstep(0.35, 0.6, sp.b + e * 0.6));
+         // Sand und Kiesel am Ufer des Spiegelsees
+         float ld = length((wp - vec2(${PLAN2.lake.x.toFixed(1)}, ${PLAN2.lake.z.toFixed(1)})) / vec2(${PLAN2.lake.rx.toFixed(1)}, ${PLAN2.lake.rz.toFixed(1)})) + (fine - 0.5) * 0.035 + (big - 0.5) * 0.03;
+         vec3 sand = mix(vec3(0.80, 0.72, 0.54), vec3(0.62, 0.60, 0.55), smoothstep(0.45, 0.7, texture2D(tNoise, wp * 0.21).r)) * (0.8 + 0.4 * dot(texture2D(tPath, wp * 0.17).rgb, vec3(0.4)));
+         col = mix(col, sand, smoothstep(1.2, 1.09, ld) * (1.0 - smoothstep(0.35, 0.6, sp.g)));
          float cs = smoothstep(0.46, 0.66, texture2D(tNoise, wp * 0.0035 + vec2(uTime * 0.004, 0.0)).r);
          col *= mix(1.0, 0.74, cs);
          diffuseColor.rgb *= col;`);
@@ -815,6 +822,8 @@ export class World {
     for (const [pts, w] of [[this.mattePath, 2.6], [this.streamPts, 9.6]]) { x.lineWidth = w * k; x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(px(a), px(b)) : x.moveTo(px(a), px(b)))); x.stroke(); }
     x.beginPath(); x.arc(px(0), px(0), 9.6 * k, 0, TAU); x.fill(); x.beginPath(); x.arc(px(16), px(15), 7.9 * k, 0, TAU); x.fill();
     for (const n of ['roomA', 'roomB', 'roomC']) { x.beginPath(); x.arc(px(PLAN[n].x), px(PLAN[n].z), (PLAN[n].r - 0.6) * k, 0, TAU); x.fill(); }
+    x.lineWidth = 2.6 * k; x.beginPath(); [[PLAN.roomA.x + 5, PLAN.roomA.z - 1], ...PLAN2.path, [PLAN2.court.x, PLAN2.court.z]].forEach(([a, b], i) => (i ? x.lineTo(px(a), px(b)) : x.moveTo(px(a), px(b)))); x.stroke();
+    x.beginPath(); x.arc(px(PLAN2.court.x), px(PLAN2.court.z), (PLAN2.court.r - 0.6) * k, 0, TAU); x.fill();
     for (const b of this.boxes) if (b.cam) x.fillRect(px(b.minX - 0.15), px(b.minZ - 0.15), (b.maxX - b.minX + 0.3) * k, (b.maxZ - b.minZ + 0.3) * k);
     for (const c of this.circles) { x.beginPath(); x.arc(px(c.x), px(c.z), Math.max(1.2, (c.r + 0.1) * k), 0, TAU); x.fill(); }
     x.filter = 'none';
@@ -848,6 +857,7 @@ export class World {
          vec2 muv = vec2((wxz.x + 64.0) / 128.0, (wxz.y + 64.0) / 288.0);
          float inside = step(abs(wxz.x), 64.0) * step(-64.0, wxz.y) * step(wxz.y, 224.0);
          float keep = 1.0 - step(0.3, texture2D(tMask, muv).r * inside);
+         keep *= step(1.22, length((wxz - vec2(${PLAN2.lake.x.toFixed(1)}, ${PLAN2.lake.z.toFixed(1)})) / vec2(${PLAN2.lake.rx.toFixed(1)}, ${PLAN2.lake.rz.toFixed(1)})));
          float big = texture2D(tNoise, wxz * 0.011).r, mid = texture2D(tNoise, wxz * 0.07).r;
          float fo = smoothstep(116.0, 126.0, wxz.y + (big - 0.5) * 9.0) * (1.0 - smoothstep(44.0, 56.0, wxz.x));
          float hgt = (0.55 + aOff.z * 0.75) * (0.6 + mid * 0.9) * fade * keep * (1.0 - 0.6 * fo * step(0.35, aOff.w));
@@ -855,6 +865,7 @@ export class World {
          vec3 transformed = vec3(position.x * ca - position.z * sa, position.y * hgt, position.x * sa + position.z * ca);
          float gust = texture2D(tNoise, wxz * 0.018 + vec2(uTime * 0.09, uTime * 0.05)).r;
          float ph = uTime * 2.1 + wxz.x * 0.55 + wxz.y * 0.4 + aOff.z * 3.0;
+         transformed *= step(0.02, hgt);
          float bend = uv.y * uv.y * hgt;
          transformed.x += (sin(ph) * 0.07 + (gust - 0.35) * 0.42) * bend; transformed.z += (cos(ph * 0.8) * 0.05 + (gust - 0.35) * 0.2) * bend;
          transformed.x += wxz.x; transformed.z += wxz.y; transformed.y += heightAt(wxz);
@@ -902,7 +913,6 @@ export class World {
     // Bach, See und Steg
     const st = ribbon([[-190, 80], [-110, 96], ...this.streamPts, [100, 118], [170, 108]], 6.4, 0.06);
     this.water(S, st.geo, 0);
-    const lake = this.water(S, new THREE.CircleGeometry(34, 48).rotateX(-Math.PI / 2), 0.07); lake.position.set(60, 0.07, 185); lake.scale.set(1.7, 1, 1);
     // Brücke über den Bach: gerade, damit man sauber darüber laufen kann
     const B = PLAN.bridge, bl = B.z1 - B.z0, br = new THREE.Group(); br.position.set(B.x, 0, (B.z0 + B.z1) / 2); S.add(br);
     add(br, texBox(B.w, 0.22, bl, 1.6), M.pale, 0, B.top - 0.11, 0);

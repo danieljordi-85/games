@@ -62,6 +62,24 @@ function staff() {
 }
 
 // Glöckchen aus Messing
+// Der Blasebalg: zwei Holzbacken, dazwischen ein Lederbalg, vorn eine Messingdüse. Die Düse zeigt nach vorn (+Z).
+export function bellows() {
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0x9a6233 }), dark = new THREE.MeshLambertMaterial({ color: 0x5b3a22 });
+  const leather = new THREE.MeshLambertMaterial({ color: 0x8c4a2e, side: THREE.DoubleSide }), brass = new THREE.MeshStandardMaterial({ color: 0xe6b040, metalness: 0.6, roughness: 0.3, emissive: 0x5a3a08 });
+  const paddle = (mat) => { const sh = new THREE.Shape(); sh.moveTo(0, 0.17); sh.bezierCurveTo(0.14, 0.17, 0.17, 0.0, 0.06, -0.15); sh.lineTo(0.03, -0.3); sh.lineTo(-0.03, -0.3); sh.lineTo(-0.06, -0.15); sh.bezierCurveTo(-0.17, 0.0, -0.14, 0.17, 0, 0.17);
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 8 }), mat); m.rotation.x = Math.PI / 2; m.castShadow = true; return m; };
+  // die Backen liegen waagrecht, Griff hinten (-Z), Spitze vorn
+  const low = new THREE.Group(); const p0 = paddle(wood); p0.rotation.set(-Math.PI / 2, 0, Math.PI); low.add(p0); g.add(low);
+  const top = new THREE.Group(); const p1 = paddle(wood); p1.rotation.set(-Math.PI / 2, 0, Math.PI); top.add(p1); top.position.set(0, 0.03, 0.15); top.rotation.x = -0.34; p1.position.z = -0.15; g.add(top);
+  // Lederbalg mit Falten
+  const pts = []; for (let i = 0; i <= 6; i++) pts.push(new THREE.Vector2(0.1 + (i % 2) * 0.022, i / 6 * 0.1));
+  const skin = new THREE.Mesh(new THREE.LatheGeometry(pts, 14), leather); skin.scale.set(1, 1, 1.25); skin.position.set(0, 0.012, -0.03); g.add(skin);
+  const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 0.14, 8), brass); noz.rotation.x = Math.PI / 2; noz.position.set(0, 0.02, 0.23); g.add(noz);
+  for (const z of [-0.2, 0.12]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 5), dark); s.position.set(0, 0.03, z); g.add(s); }
+  g.userData = { top, skin };
+  const out = new THREE.Group(); g.position.set(0, -0.1, 0.1); g.scale.setScalar(1.15); out.add(g); out.userData = g.userData;
+  return out;
+}
 export function bellMesh(s = 1) {
   const g = new THREE.Group();
   const pts = [[0.02, 0], [0.09, -0.02], [0.13, -0.1], [0.15, -0.2], [0.21, -0.27], [0.23, -0.3]].map((p) => new THREE.Vector2(p[0], p[1]));
@@ -122,6 +140,7 @@ export function makeChar(kind) {
     C.shieldBack = prop('Shield_Wooden'); C.shieldBack.scale.setScalar(0.92); C.shieldBack.rotation.set(0, Math.PI, 0.3); fix(C.shieldBack, 'spine_03', 0, 1.25, -0.115);
     C.staff.visible = C.shield.visible = false;
     C.bell = bellMesh(0.62); C.bell.visible = false; fix(C.bell, 'hand_r', -side - 0.07, hy - 0.05, 0.02); hang.push(C.bell);
+    C.blow = bellows(); C.blow.visible = false; fix(C.blow, 'hand_r', -side - 0.07, hy - 0.05, 0.02);
     C.beltBell = bellMesh(0.5); C.beltBell.visible = false; fix(C.beltBell, 'pelvis', 0.17, 1.0, 0.09); hang.push(C.beltBell);
   }
   // Bewegungen
@@ -157,6 +176,7 @@ export function makeChar(kind) {
       _rq.setFromAxisAngle(_up, tw);
       b.quaternion.premultiply(_pq).premultiply(_rq).premultiply(_pq.invert());
     }
+    if (C.blow && C.blow.visible) { const h = C.blow; h.parent.updateWorldMatrix(true, false); h.parent.getWorldQuaternion(_pq); h.quaternion.copy(_pq.invert()).multiply(_rq.setFromAxisAngle(_up, C.aimYaw || 0)); const k = C.pump || 0; h.userData.top.rotation.x = -0.34 + k * 0.3; h.userData.skin.scale.y = 1 - k * 0.8; }
     for (const h of hang) if (h.visible) { h.parent.updateWorldMatrix(true, false); h.parent.getWorldQuaternion(_pq); h.quaternion.copy(_pq.invert()); }
   };
   C.play('Idle');

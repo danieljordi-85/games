@@ -1,7 +1,7 @@
 // Stufe 1 "Der verstummte Wald": die Weite Matte, der Flüsterwald, die Mooshalle, Brummbart der Moosriese und die Waldglocke.
 // buildWald() stellt hin, was fest steht (Bäume, Felsen, Säulen). Stage1 ist alles, was sich bewegt und die Geschichte erzählt.
 import * as THREE from '../vendor/three.module.min.js';
-import { PLAN, pathDist } from './plan.js';
+import { PLAN, pathDist, inSee } from './plan.js';
 import { prop, worldMats as M, World } from './world.js';
 import { tex, texBox, NOISE } from './look.js';
 import { rng, clamp, damp, dampAng, smooth, easeOut, lerp, TAU } from './util.js';
@@ -14,8 +14,8 @@ const FOREST = P.forestZ - 0.5;                       // ab hier gilt der schmal
 // Wie breit man links und rechts vom Weg laufen darf (pro Wegstück, ab der Brücke)
 const WIDTH = { 6: 7, 7: 7, 8: 7, 9: 2.5, 10: 2.5, 11: 2.5, 12: 2.5, 13: 2.5, 14: 2.5 };
 const STREAM = [[-110, 96], [-64, 99], [-40, 101], [-22, 108], [-8, 112], [10, 106], [30, 104], [50, 112], [64, 117], [100, 118]];
-const dir = (a, b) => { const x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
-const segNear = (pts, x, z, from = 0, to = pts.length - 1) => {
+export const dir = (a, b) => { const x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
+export const segNear = (pts, x, z, from = 0, to = pts.length - 1) => {
   let best = null;
   for (let i = from; i < to; i++) {
     const vx = pts[i + 1][0] - pts[i][0], vz = pts[i + 1][1] - pts[i][1], t = clamp(((x - pts[i][0]) * vx + (z - pts[i][1]) * vz) / (vx * vx + vz * vz), 0, 1);
@@ -28,7 +28,7 @@ const inRoom = (x, z, pad = 0) => ROOMS.some((q) => Math.hypot(x - q.x, z - q.z)
 const onBridge = (x, z) => Math.abs(x - P.bridge.x) < P.bridge.w / 2 + 0.25 && z > P.bridge.z0 - 1.5 && z < P.bridge.z1 + 1.5;
 
 // Hält den Helden im Spielgebiet: auf der Matte, am Bach, auf dem Waldweg und in den Höfen der Mooshalle.
-function limit(pos, r) {
+export function limit(pos, r) {
   if (pos.z <= 49.6) return;
   // Wald und Halle: nah am Weg oder in einem Hof
   let ok = false, fix = null;
@@ -44,6 +44,8 @@ function limit(pos, r) {
     const k = w / d, c = { x: q.x + (pos.x - q.x) * k, z: q.z + (pos.z - q.z) * k, d: d - w };
     if (!fix || c.d < fix.d) fix = c;
   }
+  // Stufe 2 (Seeweg, Uferhof, Steg, Floss, Insel) meldet hier ihre eigenen Flächen an
+  if (!ok && limit.extra) { const e = limit.extra(pos, r); if (e === true) ok = true; else if (e && (!fix || e.d < fix.d)) fix = e; }
   if (ok && pos.z >= FOREST) return;
   if (pos.z < FOREST + 1 || (ok && pos.z < FOREST)) {
     // Weite Matte: links und rechts ist Schluss, im Norden steht der Wald, und durch den Bach geht es nur über die Brücke
@@ -91,8 +93,9 @@ export function buildWald(w) {
   const zones = w.zones = [];
   const put = (made, list) => { let z0 = 1e9, z1 = -1e9; for (const q of list) { z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } zones.push({ made, z0, z1 }); };
   const place0 = w.place, far0 = w.farTrees;
-  const place = (models, list, o) => { if (list.length) put(place0(models, list, o), list); };
-  const farTrees = (list) => { if (list.length) put(far0(list), list); };
+  // Am Seeweg, im Uferhof und im Spiegelsee (Stufe 2) steht nichts von hier
+  const place = (models, list, o) => { list = list.filter((q) => !inSee(q[0], q[1], models[0].startsWith('Rock') ? -1.3 : models[0].includes('Tree') || models[0].startsWith('Pine') ? 1.5 : 0)); if (list.length) put(place0(models, list, o), list); };
+  const farTrees = (list) => { list = list.filter((q) => !inSee(q[0], q[1], 2)); if (list.length) put(far0(list), list); };
   const streamD = (x, z) => segNear(STREAM, x, z).d;
   const tooClose = (list, x, z, d) => list.some((q) => Math.hypot(q[0] - x, q[1] - z) < d);
 
@@ -234,12 +237,12 @@ export function buildWald(w) {
 }
 
 // 0 = die Stille herrscht, 1 = der Wald ist erwacht
-function setAwake(k) {
+export function setAwake(k) {
   for (const { m, awake } of forestLeaves) m.color.setRGB(awake.r * lerp(0.56, 1, k), awake.g * lerp(0.6, 1, k), awake.b * lerp(0.74, 1, k));
 }
 
 let puffTex = null;
-function puff(opacity, color = 0xdfe7e6) {
+export function puff(opacity, color = 0xdfe7e6) {
   if (!puffTex) {
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
     const gr = g.createRadialGradient(64, 64, 6, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -249,10 +252,10 @@ function puff(opacity, color = 0xdfe7e6) {
 }
 
 // Dürres Geäst, das einen Durchgang versperrt. Der Weckruf (oder das Licht der drei Schalen) lässt es zurückweichen.
-class Thicket {
+export class Thicket {
   constructor(S, w, g, seg, seed, rad) {
     this.x = g.x; this.z = g.z; this.k = 0; this.opening = false; this.open = false; this.time = 0;
-    const r = rng(seed), [dx, dz] = dir(P.path[seg], P.path[seg + 1]);
+    const r = rng(seed), [dx, dz] = Array.isArray(seg) ? seg : dir(P.path[seg], P.path[seg + 1]);
     this.g = new THREE.Group(); S.add(this.g); this.parts = [];
     for (const [o, f, s] of [[-2.5, 0, 0.3], [-1.3, 0.5, 0.26], [0, -0.1, 0.34], [1.2, 0.4, 0.27], [2.5, 0, 0.31], [-0.6, -0.9, 0.22], [0.7, -0.8, 0.24]]) {
       const t = prop(r() < 0.5 ? 'DeadTree_1' : 'DeadTree_3'); t.position.set(g.x - dz * o + dx * f, -0.05, g.z + dx * o + dz * f); t.rotation.y = r() * 6; t.userData.s = s * (0.9 + r() * 0.25); t.scale.setScalar(t.userData.s);
@@ -301,7 +304,7 @@ class Bowl {
 }
 
 // Moos: weiche, unregelmässige Polster mit eigener Zeichnung (nicht glatt wie ein Ballon)
-function lumpGeo(rad, seed, sx = 1, sy = 1, sz = 1, taper = 0, hang = 1) {
+export function lumpGeo(rad, seed, sx = 1, sy = 1, sz = 1, taper = 0, hang = 1) {
   const g = new THREE.SphereGeometry(rad, 22, 16), p = g.attributes.position, v = new THREE.Vector3(), n = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); n.copy(v).normalize();
@@ -312,7 +315,7 @@ function lumpGeo(rad, seed, sx = 1, sy = 1, sz = 1, taper = 0, hang = 1) {
   g.computeVertexNormals(); return g;
 }
 let MOSS = null;
-function mossMat() {
+export function mossMat() {
   if (MOSS) return MOSS;
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.onBeforeCompile = (sh) => {
@@ -333,7 +336,7 @@ function mossMat() {
 
 // Was sich im Gold der Glocke spiegelt: heller Himmel, warmer Boden, ein Sonnenfleck
 let SHINE = null;
-function shine() {
+export function shine() {
   if (SHINE) return SHINE;
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 128);
@@ -698,7 +701,7 @@ export class Stage1 {
     this.boss.m.play('Dance', { speed: 0.7 });
     await A.wait(4.6);
     A.cam.cine = null; hero.frozen = 'talk'; A.G.faceTo = this.boss;
-    await A.ui.dialog('Brummbart', ['Hörst du das? Die Vögel singen wieder!', 'Du hast die erste der vier stummen Glocken geweckt.', 'Die nächste liegt am Spiegelsee. Aber das ist ein Abenteuer für einen anderen Tag.']);
+    await A.ui.dialog('Brummbart', ['Hörst du das? Die Vögel singen wieder!', 'Du hast die erste der vier stummen Glocken geweckt.', 'Die nächste liegt am Spiegelsee. Der Weg dorthin beginnt am Seetor, vorn im ersten Hof der Mooshalle.']);
     hero.frozen = null; A.G.faceTo = null; this.busy = false;
     A.setStage(13);
     A.done();
@@ -731,7 +734,7 @@ export class Stage1 {
   async talkBoss() {
     const A = this.A, hero = A.hero;
     hero.frozen = 'talk'; A.G.faceTo = this.boss;
-    await A.ui.dialog('Brummbart', [A.stage >= 13 ? 'Schön, dass du da bist. Im Wald ist es wieder laut und lustig!' : 'Die Waldglocke hängt dort hinten. Läute ihr den Weckruf.']);
+    await A.ui.dialog('Brummbart', A.stage >= 13 && this.talk2 ? this.talk2() : [A.stage >= 13 ? 'Schön, dass du da bist. Im Wald ist es wieder laut und lustig!' : 'Die Waldglocke hängt dort hinten. Läute ihr den Weckruf.']);
     hero.frozen = null; A.G.faceTo = null;
   }
 
@@ -742,10 +745,10 @@ export class Stage1 {
     if (this.awake !== this.awakeTo) { this.awake = Math.min(this.awakeTo, this.awake + dt / 5); setAwake(this.awake); this.bellGold(smooth(this.awake)); }
     const want = smooth(clamp((hp.z - 108) / 16, 0, 1)) * (1 - smooth(this.awake));
     this.mood = Math.abs(want - this.mood) < 0.002 ? want : damp(this.mood, want, 2.5, dt);
-    this.applyMood(this.mood);
+    this.applyMood(Math.max(this.mood, this.mood2 || 0));
     // nur zeichnen, was in Sichtweite liegt (im Nebel der Stille sieht man ohnehin nicht weit)
     const ahead = A.lite ? 48 : lerp(125, 78, this.mood), behind = A.lite ? 48 : 125;   // im Test-Modus noch sparsamer
-    for (const zn of A.world.zones) { const on = hp.z > zn.z0 - ahead && hp.z < zn.z1 + behind; if (zn.on !== on) { zn.on = on; for (const m of zn.made) m.visible = on; } }
+    for (const zn of A.world.zones) { const on = hp.z > zn.z0 - ahead && hp.z < zn.z1 + behind && (zn.x0 === undefined || hp.x > zn.x0 - 75); if (zn.on !== on) { zn.on = on; for (const m of zn.made) m.visible = on; } }
     for (const f of this.fog) {
       const u = f.userData; f.position.x = u.x + Math.sin(this.time * 0.11 + u.p) * 3; f.position.z = u.z + Math.cos(this.time * 0.09 + u.p * 1.3) * 1.5;
       f.material.opacity = u.a * (1 - smooth(this.awake)) * clamp((hp.z - 96) / 14, 0, 1); f.visible = f.material.opacity > 0.004;
